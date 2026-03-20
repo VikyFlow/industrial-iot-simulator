@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Industrial IoT API Test Console</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4efe8;
+      --panel: #fffaf4;
+      --ink: #1f2933;
+      --muted: #5b6875;
+      --accent: #0f766e;
+      --accent-strong: #115e59;
+      --border: #d9cfc2;
+      --ok-bg: #ecfdf3;
+      --ok-ink: #166534;
+      --err-bg: #fff1f2;
+      --err-ink: #be123c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(15, 118, 110, 0.18), transparent 28%),
+        linear-gradient(180deg, #f9f6f1 0%, var(--bg) 100%);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    main {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+
+    .panel {
+      background: rgba(255, 250, 244, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 18px 40px rgba(31, 41, 51, 0.08);
+      padding: 24px;
+      backdrop-filter: blur(6px);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      line-height: 1;
+    }
+
+    p {
+      color: var(--muted);
+      margin: 0 0 16px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font: inherit;
+      color: inherit;
+      background: #fff;
+    }
+
+    input:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.22);
+      border-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 120ms ease, background-color 120ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .primary:hover {
+      background: var(--accent-strong);
+    }
+
+    .secondary {
+      background: #ece4d8;
+      color: var(--ink);
+    }
+
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 24px 0 0;
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #fff;
+      min-height: 140px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.95rem;
+    }
+
+    .status-ok {
+      background: var(--ok-bg);
+      color: var(--ok-ink);
+    }
+
+    .status-error {
+      background: var(--err-bg);
+      color: var(--err-ink);
+    }
+
+    .records {
+      margin-top: 24px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .record {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      background: #fff;
+    }
+
+    .record h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+
+    .record p {
+      margin: 4px 0;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="panel">
+      <h1>Industrial IoT Test Console</h1>
+      <p>Use this page to check API health and submit telemetry payloads without Swagger.</p>
+
+      <div class="grid">
+        <div>
+          <label for="deviceId">Device ID (Guid)</label>
+          <input id="deviceId" value="6f9619ff-8b86-d011-b42d-00cf4fc964ff">
+        </div>
+        <div>
+          <label for="temperature">Temperature Celsius</label>
+          <input id="temperature" type="number" step="0.1" value="23.5">
+        </div>
+        <div>
+          <label for="pressure">Pressure Bar</label>
+          <input id="pressure" type="number" step="0.1" value="1.2">
+        </div>
+        <div>
+          <label for="humidity">Humidity Percentage</label>
+          <input id="humidity" type="number" step="0.1" value="45">
+        </div>
+        <div>
+          <label for="recordedAtUtc">Recorded At UTC</label>
+          <input id="recordedAtUtc" value="2026-03-19T14:00:00Z">
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="secondary" id="healthButton" type="button">Check Health</button>
+        <button class="secondary" id="loadButton" type="button">Load Telemetry</button>
+        <button class="primary" id="sendButton" type="button">Send Telemetry</button>
+      </div>
+
+      <pre id="output">Ready.</pre>
+      <div id="records" class="records"></div>
+    </section>
+  </main>
+
+  <script>
+    const output = document.getElementById("output");
+    const records = document.getElementById("records");
+
+    function setOutput(title, content, isError) {
+      output.className = isError ? "status-error" : "status-ok";
+      output.textContent = `${title}\n\n${content}`;
+    }
+
+    async function showResponse(title, response) {
+      const text = await response.text();
+      let parsed = null;
+      let pretty = "(empty response)";
+
+      if (text) {
+        try {
+          parsed = JSON.parse(text);
+          pretty = JSON.stringify(parsed, null, 2);
+        } catch {
+          pretty = text;
+        }
+      }
+
+      setOutput(`${title}: HTTP ${response.status}`, pretty, !response.ok);
+      return parsed;
+    }
+
+    function renderTelemetryRecords(items) {
+      records.innerHTML = "";
+
+      if (!Array.isArray(items) || items.length === 0) {
+        records.innerHTML = "<div class=\"record\"><h2>No telemetry stored</h2><p>The repository is currently empty.</p></div>";
+        return;
+      }
+
+      // Render each stored telemetry record in a readable card.
+      for (const item of items) {
+        const card = document.createElement("article");
+        card.className = "record";
+        card.innerHTML = `
+          <h2>Telemetry Record</h2>
+          <p><strong>Id:</strong> ${item.id}</p>
+          <p><strong>DeviceId:</strong> ${item.deviceId}</p>
+          <p><strong>Temperature:</strong> ${item.temperatureCelsius}</p>
+          <p><strong>Pressure:</strong> ${item.pressureBar}</p>
+          <p><strong>Humidity:</strong> ${item.humidityPercentage}</p>
+          <p><strong>RecordedAtUtc:</strong> ${item.recordedAtUtc}</p>
+        `;
+
+        records.appendChild(card);
+      }
+    }
+
+    document.getElementById("healthButton").addEventListener("click", async () => {
+      try {
+        const response = await fetch("/health");
+        await showResponse("Health check", response);
+      } catch (error) {
+        setOutput("Health check failed", error.message, true);
+      }
+    });
+
+    document.getElementById("loadButton").addEventListener("click", async () => {
+      try {
+        // Load all telemetry currently stored in the in-memory repository.
+        const response = await fetch("/api/telemetry");
+        const parsed = await showResponse("Load telemetry", response);
+
+        if (response.ok) {
+          renderTelemetryRecords(parsed);
+        }
+      } catch (error) {
+        records.innerHTML = "";
+        setOutput("Load telemetry failed", error.message, true);
+      }
+    });
+
+    document.getElementById("sendButton").addEventListener("click", async () => {
+      const payload = {
+        deviceId: document.getElementById("deviceId").value,
+        temperatureCelsius: Number(document.getElementById("temperature").value),
+        pressureBar: Number(document.getElementById("pressure").value),
+        humidityPercentage: Number(document.getElementById("humidity").value),
+        recordedAtUtc: document.getElementById("recordedAtUtc").value
+      };
+
+      try {
+        const response = await fetch("/api/telemetry", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        await showResponse("Telemetry submission", response);
+      } catch (error) {
+        setOutput("Telemetry submission failed", error.message, true);
+      }
+    });
+  </script>
+</body>
+</html>
