@@ -7,6 +7,7 @@ public class InMemoryTelemetryRepository : ITelemetryRepository
 {
     private readonly List<TelemetryRecord> _telemetryRecords = [];
     private readonly Dictionary<Guid, DeviceStatus> _deviceStatuses = [];
+    private readonly List<Alarm> _alarms = [];
     private readonly object _lock = new();
 
     // Adds a telemetry record to the in-memory collection.
@@ -27,12 +28,23 @@ public class InMemoryTelemetryRepository : ITelemetryRepository
         return Task.CompletedTask;
     }
 
+    public Task AddAlarmAsync(Alarm alarm, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            _alarms.Add(alarm);
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task ClearAllAsync(CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
             _telemetryRecords.Clear();
             _deviceStatuses.Clear();
+            _alarms.Clear();
         }
 
         return Task.CompletedTask;
@@ -107,6 +119,31 @@ public class InMemoryTelemetryRepository : ITelemetryRepository
                 .ToList();
 
             return Task.FromResult<IReadOnlyCollection<DeviceStatus>>(statuses);
+        }
+    }
+
+    public Task<IReadOnlyCollection<Alarm>> GetAllAlarmsAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var alarms = _alarms
+                .OrderByDescending(alarm => alarm.TriggeredAtUtc)
+                .ToList();
+
+            return Task.FromResult<IReadOnlyCollection<Alarm>>(alarms);
+        }
+    }
+
+    public Task<IReadOnlyCollection<Alarm>> GetActiveAlarmsAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var alarms = _alarms
+                .Where(alarm => alarm.IsActive)
+                .OrderByDescending(alarm => alarm.TriggeredAtUtc)
+                .ToList();
+
+            return Task.FromResult<IReadOnlyCollection<Alarm>>(alarms);
         }
     }
 

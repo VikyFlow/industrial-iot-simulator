@@ -20,10 +20,17 @@ public class PostgresTelemetryRepository : ITelemetryRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task AddAlarmAsync(Alarm alarm, CancellationToken cancellationToken = default)
+    {
+        _dbContext.Alarms.Add(alarm);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task ClearAllAsync(CancellationToken cancellationToken = default)
     {
         _dbContext.TelemetryRecords.RemoveRange(_dbContext.TelemetryRecords);
         _dbContext.DeviceStatuses.RemoveRange(_dbContext.DeviceStatuses);
+        _dbContext.Alarms.RemoveRange(_dbContext.Alarms);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -76,6 +83,21 @@ public class PostgresTelemetryRepository : ITelemetryRepository
     {
         return await _dbContext.DeviceStatuses
             .OrderBy(status => status.DeviceId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Alarm>> GetAllAlarmsAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Alarms
+            .OrderByDescending(alarm => alarm.TriggeredAtUtc)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Alarm>> GetActiveAlarmsAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Alarms
+            .Where(alarm => alarm.IsActive)
+            .OrderByDescending(alarm => alarm.TriggeredAtUtc)
             .ToListAsync(cancellationToken);
     }
 }

@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 const links = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/telemetry", label: "Historical Telemetry" },
+  { to: "/alarms", label: "Alarms" },
   { to: "/manual-input", label: "Manual Input" },
   { to: "/simulator", label: "Simulator Control" }
 ];

@@ -21,6 +21,7 @@ public class IndustrialIoTDbContext : DbContext
     // Through this DbSet we can query, insert, update, and delete TelemetryRecord rows.
     public DbSet<TelemetryRecord> TelemetryRecords => Set<TelemetryRecord>();
     public DbSet<DeviceStatus> DeviceStatuses => Set<DeviceStatus>();
+    public DbSet<Alarm> Alarms => Set<Alarm>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {   // Configure how the TelemetryRecord entity is mapped to the database schema.
@@ -56,6 +57,26 @@ public class IndustrialIoTDbContext : DbContext
             entity.Property(status => status.LastUpdatedUtc).HasColumnName("last_updated_utc");
 
             entity.HasIndex(status => status.DeviceId).IsUnique();
+        });
+
+        modelBuilder.Entity<Alarm>(entity =>
+        {
+            entity.ToTable("alarms");
+            entity.HasKey(alarm => alarm.Id);
+
+            entity.Property(alarm => alarm.Id).HasColumnName("id");
+            entity.Property(alarm => alarm.DeviceId).HasColumnName("device_id");
+            entity.Property(alarm => alarm.Severity).HasColumnName("severity");
+            entity.Property(alarm => alarm.Code).HasColumnName("code");
+            entity.Property(alarm => alarm.Message).HasColumnName("message");
+            entity.Property(alarm => alarm.IsActive).HasColumnName("is_active");
+            entity.Property(alarm => alarm.IsAcknowledged).HasColumnName("is_acknowledged");
+            entity.Property(alarm => alarm.TriggeredAtUtc).HasColumnName("triggered_at_utc");
+            entity.Property(alarm => alarm.AcknowledgedAtUtc).HasColumnName("acknowledged_at_utc");
+
+            entity.HasIndex(alarm => alarm.DeviceId);
+            entity.HasIndex(alarm => alarm.IsActive);
+            entity.HasIndex(alarm => alarm.TriggeredAtUtc);
         });
     }
 }

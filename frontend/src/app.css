@@ -330,6 +330,28 @@ input:focus {
   font-size: 0.9rem;
 }
 
+.status-chip {
+  display: inline-block;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--surface);
+}
+
+.status-chip-warning {
+  border-color: #d6c29a;
+  background: #fbf6e8;
+  color: #8a6410;
+}
+
+.status-chip-error {
+  border-color: #dfbcc5;
+  background: #fbf0f2;
+  color: #8d3141;
+}
+
 .table-shell {
   overflow-x: auto;
   border: 1px solid var(--border);
