@@ -30,9 +30,28 @@ public class TelemetryController : ControllerBase
         // Retrieve all stored telemetry records from the repository
         // The controller does not know how data is stored (in-memory, DB, etc.)
         var telemetryRecords = await _telemetryRepository.GetAllAsync(cancellationToken);
-
         // Return HTTP 200 with JSON body containing the telemetry list
         return Ok(telemetryRecords);
+    }
+
+    [HttpGet("last")]   // GET /api/telemetry/last
+    public async Task<IActionResult> GetLast(CancellationToken cancellationToken)
+    {
+       var lasttelemetryRecord = await _telemetryRepository.GetLastAsync(cancellationToken);
+       return Ok(lasttelemetryRecord);
+    }
+
+    [HttpGet("{deviceId:guid}/last")]
+    public async Task<IActionResult> GetLastByDevice(Guid deviceId, CancellationToken cancellationToken)
+    {
+        var telemetryRecord = await _telemetryRepository.GetLastByDeviceAsync(deviceId, cancellationToken);
+
+        if (telemetryRecord is null)
+        {
+            return NotFound();
+        }
+
+        return Ok(telemetryRecord);
     }
 
     [HttpPost]

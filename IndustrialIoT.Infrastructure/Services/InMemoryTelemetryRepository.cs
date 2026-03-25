@@ -8,22 +8,72 @@ public class InMemoryTelemetryRepository : ITelemetryRepository
     private readonly List<TelemetryRecord> _telemetryRecords = [];
     private readonly object _lock = new();
 
+    // Adds a telemetry record to the in-memory collection.
+    // Returns a Task to keep an async-compatible API, even though the operation is synchronous.
     public Task AddAsync(TelemetryRecord telemetryRecord, CancellationToken cancellationToken = default)
     {
+        // The lock ensures thread safety.
+        // Only one thread at a time can access this critical section.
         lock (_lock)
         {
+            // Add the telemetry record to the internal list.
+            // this happens when you click the send button, a new record is saved and added to the list 
             _telemetryRecords.Add(telemetryRecord);
         }
 
+        // No real asynchronous work is performed.
+        // Task.CompletedTask is used to satisfy the async method contract.
         return Task.CompletedTask;
     }
 
+    // Retrieves all telemetry records as a read-only collection.
+    // Returns a Task to maintain an async-compatible interface.
     public Task<IReadOnlyCollection<TelemetryRecord>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        // Lock is required to prevent concurrent modification while reading the list.
+        lock (_lock)
+        {
+            // Create a copy of the internal list.
+            // This prevents external callers from modifying the original collection.
+            var copy = _telemetryRecords.ToList();
+
+            // Wrap the result in a completed Task.
+            // This is not true async execution, just an async-friendly return type.
+            return Task.FromResult<IReadOnlyCollection<TelemetryRecord>>(copy);
+        }
+    }
+
+        // Retrieves all telemetry records as a read-only collection.
+    // Returns a Task to maintain an async-compatible interface.
+    public Task<IReadOnlyCollection<TelemetryRecord>> GetLastAsync(CancellationToken cancellationToken = default)
+    {
+        // Lock is required to prevent concurrent modification while reading the list.
+        lock (_lock)
+        {
+            // Create a copy of the internal list.
+            // This prevents external callers from modifying the original collection.
+            var list = _telemetryRecords.Count > 0
+            ? new List<TelemetryRecord> { _telemetryRecords[_telemetryRecords.Count - 1] }
+            : new List<TelemetryRecord>();
+
+            // Wrap the result in a completed Task.
+            // This is not true async execution, just an async-friendly return type.
+            return Task.FromResult<IReadOnlyCollection<TelemetryRecord>>(list);
+        }
+    }
+
+    public Task<TelemetryRecord?> GetLastByDeviceAsync(Guid deviceId, CancellationToken cancellationToken = default)
     {
         lock (_lock)
         {
-            // Return a copy so callers cannot modify the internal in-memory list.
-            return Task.FromResult<IReadOnlyCollection<TelemetryRecord>>(_telemetryRecords.ToList());
+            // Filter records for the requested device and pick the most recent one.
+            var latestRecord = _telemetryRecords
+                .Where(record => record.DeviceId == deviceId)
+                .OrderByDescending(record => record.RecordedAtUtc)
+                .FirstOrDefault();
+
+            return Task.FromResult(latestRecord);
         }
     }
+
 }
