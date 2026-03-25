@@ -20,6 +20,33 @@ public class PostgresTelemetryRepository : ITelemetryRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task ClearAllAsync(CancellationToken cancellationToken = default)
+    {
+        _dbContext.TelemetryRecords.RemoveRange(_dbContext.TelemetryRecords);
+        _dbContext.DeviceStatuses.RemoveRange(_dbContext.DeviceStatuses);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpsertDeviceStatusAsync(DeviceStatus status, CancellationToken cancellationToken = default)
+    {
+        var existingStatus = await _dbContext.DeviceStatuses
+            .FirstOrDefaultAsync(deviceStatus => deviceStatus.DeviceId == status.DeviceId, cancellationToken);
+
+        if (existingStatus is null)
+        {
+            _dbContext.DeviceStatuses.Add(status);
+        }
+        else
+        {
+            existingStatus.TemperatureCelsius = status.TemperatureCelsius;
+            existingStatus.PressureBar = status.PressureBar;
+            existingStatus.HumidityPercentage = status.HumidityPercentage;
+            existingStatus.LastUpdatedUtc = status.LastUpdatedUtc;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<TelemetryRecord>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         return await _dbContext.TelemetryRecords
@@ -43,5 +70,12 @@ public class PostgresTelemetryRepository : ITelemetryRepository
             .Where(record => record.DeviceId == deviceId)
             .OrderByDescending(record => record.RecordedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<DeviceStatus>> GetAllDeviceStatusAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.DeviceStatuses
+            .OrderBy(status => status.DeviceId)
+            .ToListAsync(cancellationToken);
     }
 }

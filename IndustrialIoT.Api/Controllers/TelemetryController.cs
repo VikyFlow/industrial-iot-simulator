@@ -67,4 +67,11 @@ public class TelemetryController : ControllerBase
         // Return HTTP 200 with a simple confirmation message
         return Ok(new { Message = "Telemetry received successfully." });
     }
+
+    [HttpDelete]
+    public async Task<IActionResult> Delete(CancellationToken cancellationToken)
+    {
+        await _telemetryRepository.ClearAllAsync(cancellationToken);
+        return Ok(new { Message = "Telemetry history and current device status cleared successfully." });
+    }
 }

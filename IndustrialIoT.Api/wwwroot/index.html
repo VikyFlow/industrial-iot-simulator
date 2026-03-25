@@ -3,56 +3,132 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Industrial IoT API Test Console</title>
-  <link rel="stylesheet" href="/styles.css">
+  <title>Industrial IoT Simulator</title>
+  <link rel="stylesheet" href="/styles.css?v=20260325-3">
 </head>
 <body>
-  <main>
-    <section class="panel">
-      <h1>Industrial IoT Test Console</h1>
-      <p>Use this page to check API health and submit telemetry payloads</p>
-
-      <div class="grid">
-        <div>
-          <label for="deviceId">Device ID (Guid)</label>
-          <input id="deviceId" value="6f9619ff-8b86-d011-b42d-00cf4fc964ff">
-        </div>
-
-        <div>
-          <label for="temperature">Temperature Celsius</label>
-          <input id="temperature" type="number" step="0.1" value="23.5">
-        </div>
-
-        <div>
-          <label for="pressure">Pressure Bar</label>
-          <input id="pressure" type="number" step="0.1" value="1.2">
-        </div>
-
-        <div>
-          <label for="humidity">Humidity Percentage</label>
-          <input id="humidity" type="number" step="0.1" value="45">
-        </div>
-
-        <div>
-          <label for="recordedAtUtc">Recorded At UTC</label>
-          <input id="recordedAtUtc" value="2026-03-19T14:00:00Z">
-        </div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <h1>Industrial IoT Simulator</h1>
+        <p class="topbar-text">Manual telemetry input, API inspection, and realtime simulator control.</p>
       </div>
 
-      <div class="actions">
-        <button class="secondary" id="healthButton" type="button">Check Health</button>
-        <button class="secondary" id="loadButton" type="button">Load Telemetry</button>
-        <button class="primary" id="sendButton" type="button">Send Telemetry</button>
-        <div></div>
-        <button class="secondary" id="startSimulatorButton" type="button">Start Simulator</button>
-        <button class="secondary" id="stopSimulatorButton" type="button">Stop Simulator</button>
-        <button class="secondary" id="loadlastButton" type="button">Load last Telemetry</button>
+      <div class="topbar-actions">
+        <button class="button button-secondary" id="healthButton" type="button">Check Health</button>
+        <button class="button button-primary" id="startSimulatorButton" type="button">Start Simulator</button>
+        <button class="button button-secondary" id="stopSimulatorButton" type="button">Stop Simulator</button>
       </div>
+    </header>
 
-      <pre id="output">Ready.</pre>
-      <div id="records" class="records"></div>
-    </section>
-  </main>
-  <script src="/app.js"></script>
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Manual Telemetry Input</h2>
+        </div>
+
+        <form class="form-grid" id="telemetryForm">
+          <div class="field field-wide">
+            <label for="deviceId">Device ID</label>
+            <input id="deviceId" value="6f9619ff-8b86-d011-b42d-00cf4fc964ff">
+          </div>
+
+          <div class="field">
+            <label for="temperature">Temperature Celsius</label>
+            <input id="temperature" type="number" step="0.1" value="23.5">
+          </div>
+
+          <div class="field">
+            <label for="pressure">Pressure Bar</label>
+            <input id="pressure" type="number" step="0.1" value="1.2">
+          </div>
+
+          <div class="field">
+            <label for="humidity">Humidity Percentage</label>
+            <input id="humidity" type="number" step="0.1" value="45">
+          </div>
+
+          <div class="field">
+            <label for="recordedAtUtc">Recorded At UTC</label>
+            <input id="recordedAtUtc" value="2026-03-19T14:00:00Z">
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Actions And Simulator State</h2>
+        </div>
+
+        <div class="button-row">
+          <button class="button button-primary" id="sendButton" type="button">Send Telemetry</button>
+          <button class="button button-secondary" id="loadButton" type="button">Load Telemetry</button>
+          <button class="button button-secondary" id="loadlastButton" type="button">Load Latest</button>
+          <button class="button button-danger" id="clearTelemetryButton" type="button">Clear Telemetry</button>
+        </div>
+
+        <dl class="state-grid">
+          <div class="state-item">
+            <dt>Simulator State</dt>
+            <dd id="simulatorStateValue">Stopped</dd>
+          </div>
+          <div class="state-item">
+            <dt>Telemetry Source</dt>
+            <dd id="simulatorModeValue">Manual only</dd>
+          </div>
+        </dl>
+
+        <div class="panel-header panel-header-compact">
+          <h2>Raw API Response</h2>
+        </div>
+        <pre id="output">Ready.</pre>
+      </section>
+
+      <section class="panel panel-span-all">
+        <div class="panel-header">
+          <h2>Historical Telemetry</h2>
+        </div>
+
+        <div class="table-shell">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Record Id</th>
+                <th>DeviceId</th>
+                <th>Temperature</th>
+                <th>Pressure</th>
+                <th>Humidity</th>
+                <th>RecordedAtUtc</th>
+              </tr>
+            </thead>
+            <tbody id="records"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="dashboardSection" class="panel panel-span-all dashboard-hidden">
+        <div class="panel-header">
+          <h2>Simulator Realtime Dashboard</h2>
+        </div>
+
+        <div class="table-shell">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>DeviceId</th>
+                <th>Temperature</th>
+                <th>Pressure</th>
+                <th>Humidity</th>
+                <th>LastUpdatedUtc</th>
+              </tr>
+            </thead>
+            <tbody id="dashboardRecords"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js?v=20260325-3"></script>
 </body>
 </html>

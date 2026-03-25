@@ -6,6 +6,7 @@ namespace IndustrialIoT.Infrastructure.Services;
 public class InMemoryTelemetryRepository : ITelemetryRepository
 {
     private readonly List<TelemetryRecord> _telemetryRecords = [];
+    private readonly Dictionary<Guid, DeviceStatus> _deviceStatuses = [];
     private readonly object _lock = new();
 
     // Adds a telemetry record to the in-memory collection.
@@ -23,6 +24,27 @@ public class InMemoryTelemetryRepository : ITelemetryRepository
 
         // No real asynchronous work is performed.
         // Task.CompletedTask is used to satisfy the async method contract.
+        return Task.CompletedTask;
+    }
+
+    public Task ClearAllAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            _telemetryRecords.Clear();
+            _deviceStatuses.Clear();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task UpsertDeviceStatusAsync(DeviceStatus status, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            _deviceStatuses[status.DeviceId] = status;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -73,6 +95,18 @@ public class InMemoryTelemetryRepository : ITelemetryRepository
                 .FirstOrDefault();
 
             return Task.FromResult(latestRecord);
+        }
+    }
+
+    public Task<IReadOnlyCollection<DeviceStatus>> GetAllDeviceStatusAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            var statuses = _deviceStatuses.Values
+                .OrderBy(status => status.DeviceId)
+                .ToList();
+
+            return Task.FromResult<IReadOnlyCollection<DeviceStatus>>(statuses);
         }
     }
 

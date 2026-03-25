@@ -1,10 +1,26 @@
 const output = document.getElementById("output");
 const records = document.getElementById("records");
+const dashboardSection = document.getElementById("dashboardSection");
+const dashboardRecords = document.getElementById("dashboardRecords");
+const simulatorStateValue = document.getElementById("simulatorStateValue");
+const simulatorModeValue = document.getElementById("simulatorModeValue");
+
 let simulatorIntervalId = null;
 
 function setOutput(title, content, isError) {
   output.className = isError ? "status-error" : "status-ok";
   output.textContent = `${title}\n\n${content}`;
+}
+
+function setSimulatorState(stateText, modeText, isRunning) {
+  simulatorStateValue.textContent = stateText;
+  simulatorModeValue.textContent = modeText;
+
+  if (isRunning) {
+    showRealtimeDashboard();
+  } else {
+    hideRealtimeDashboard();
+  }
 }
 
 async function showResponse(title, response) {
@@ -25,30 +41,56 @@ async function showResponse(title, response) {
   return parsed;
 }
 
-function renderTelemetryRecords(items) {
-  records.innerHTML = "";
+function buildEmptyRow(message, colSpan) {
+  return `<tr class="empty-row"><td colspan="${colSpan}">${message}</td></tr>`;
+}
 
+function renderTelemetryRecords(items) {
   if (!Array.isArray(items) || items.length === 0) {
-    records.innerHTML = "<div class=\"record\"><h2>No telemetry stored</h2><p>The repository is currently empty.</p></div>";
+    records.innerHTML = buildEmptyRow("No telemetry stored.", 6);
     return;
   }
 
-  // Render each stored telemetry record in a readable card.
-  for (const item of items) {
-    const card = document.createElement("article");
-    card.className = "record";
-    card.innerHTML = `
-      <h2>Telemetry Record</h2>
-      <p><strong>Id:</strong> ${item.id}</p>
-      <p><strong>DeviceId:</strong> ${item.deviceId}</p>
-      <p><strong>Temperature:</strong> ${item.temperatureCelsius}</p>
-      <p><strong>Pressure:</strong> ${item.pressureBar}</p>
-      <p><strong>Humidity:</strong> ${item.humidityPercentage}</p>
-      <p><strong>RecordedAtUtc:</strong> ${item.recordedAtUtc}</p>
-    `;
+  records.innerHTML = items.map((item) => `
+    <tr>
+      <td>${item.id}</td>
+      <td>${item.deviceId}</td>
+      <td>${item.temperatureCelsius}</td>
+      <td>${item.pressureBar}</td>
+      <td>${item.humidityPercentage}</td>
+      <td>${item.recordedAtUtc}</td>
+    </tr>
+  `).join("");
+}
 
-    records.appendChild(card);
+function renderDeviceStatus(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    dashboardRecords.innerHTML = buildEmptyRow("No current device state available.", 5);
+    return;
   }
+
+  dashboardRecords.innerHTML = items.map((item) => `
+    <tr>
+      <td>${item.deviceId}</td>
+      <td>${item.temperatureCelsius}</td>
+      <td>${item.pressureBar}</td>
+      <td>${item.humidityPercentage}</td>
+      <td>${item.lastUpdatedUtc}</td>
+    </tr>
+  `).join("");
+}
+
+function showRealtimeDashboard() {
+  dashboardSection.classList.remove("dashboard-hidden");
+}
+
+function hideRealtimeDashboard() {
+  dashboardSection.classList.add("dashboard-hidden");
+  dashboardRecords.innerHTML = "";
+}
+
+function renderDashboardLoading() {
+  dashboardRecords.innerHTML = buildEmptyRow("Waiting for current device state from the API.", 5);
 }
 
 function createManualPayload() {
@@ -62,7 +104,7 @@ function createManualPayload() {
 }
 
 function createRandomTelemetryPayload() {
-  // Reuse the current device id so the simulator behaves like one selected device.
+  // The simulator acts like one selected device that periodically posts fresh values.
   return {
     deviceId: document.getElementById("deviceId").value,
     temperatureCelsius: Number((18 + Math.random() * 12).toFixed(1)),
@@ -82,6 +124,52 @@ async function sendTelemetryPayload(payload, title) {
   });
 
   await showResponse(title, response);
+  return response;
+}
+
+async function refreshRealtimeDashboard() {
+  const response = await fetch("/api/device-status");
+  const parsed = await showResponse("Device status dashboard", response);
+
+  if (response.ok) {
+    renderDeviceStatus(parsed);
+  } else {
+    renderDashboardLoading();
+  }
+}
+
+async function loadTelemetry() {
+  const response = await fetch("/api/telemetry");
+  const parsed = await showResponse("Load telemetry", response);
+
+  if (response.ok) {
+    renderTelemetryRecords(parsed);
+  }
+}
+
+async function loadLatestTelemetry() {
+  const response = await fetch("/api/telemetry/last");
+  const parsed = await showResponse("Load latest telemetry", response);
+
+  if (response.ok) {
+    renderTelemetryRecords(parsed);
+  }
+}
+
+async function clearTelemetry() {
+  const response = await fetch("/api/telemetry", {
+    method: "DELETE"
+  });
+
+  await showResponse("Clear telemetry", response);
+
+  if (response.ok) {
+    records.innerHTML = buildEmptyRow("Telemetry history has been cleared.", 6);
+
+    if (simulatorIntervalId === null) {
+      dashboardRecords.innerHTML = buildEmptyRow("No current device state available.", 5);
+    }
+  }
 }
 
 document.getElementById("healthButton").addEventListener("click", async () => {
@@ -95,30 +183,35 @@ document.getElementById("healthButton").addEventListener("click", async () => {
 
 document.getElementById("loadButton").addEventListener("click", async () => {
   try {
-    // Load all telemetry currently stored in the in-memory repository.
-    const response = await fetch("/api/telemetry");
-    const parsed = await showResponse("Load telemetry", response);
-
-    if (response.ok) {
-      renderTelemetryRecords(parsed);
-    }
+    await loadTelemetry();
   } catch (error) {
-    records.innerHTML = "";
+    records.innerHTML = buildEmptyRow("Telemetry could not be loaded.", 6);
     setOutput("Load telemetry failed", error.message, true);
   }
 });
 
 document.getElementById("loadlastButton").addEventListener("click", async () => {
   try {
-    const response = await fetch("/api/telemetry/last");
-    const parsed = await showResponse("Load last telemetry", response);
-
-    if (response.ok) {
-      renderTelemetryRecords(parsed);
-    }
+    await loadLatestTelemetry();
   } catch (error) {
-    records.innerHTML = "";
-    setOutput("Load last telemetry failed", error.message, true);
+    records.innerHTML = buildEmptyRow("Latest telemetry could not be loaded.", 6);
+    setOutput("Load latest telemetry failed", error.message, true);
+  }
+});
+
+document.getElementById("sendButton").addEventListener("click", async () => {
+  try {
+    await sendTelemetryPayload(createManualPayload(), "Telemetry submission");
+  } catch (error) {
+    setOutput("Telemetry submission failed", error.message, true);
+  }
+});
+
+document.getElementById("clearTelemetryButton").addEventListener("click", async () => {
+  try {
+    await clearTelemetry();
+  } catch (error) {
+    setOutput("Clear telemetry failed", error.message, true);
   }
 });
 
@@ -128,22 +221,27 @@ document.getElementById("startSimulatorButton").addEventListener("click", async 
     return;
   }
 
-  // Send one payload immediately, then keep sending one every 2 seconds.
+  setSimulatorState("Running", "Automatic API posting every 2 seconds", true);
+  renderDashboardLoading();
+
   try {
     await sendTelemetryPayload(createRandomTelemetryPayload(), "Simulator started");
-    setOutput("Simulator", "Running. Random telemetry is being sent every 2 seconds.", false);
+    await refreshRealtimeDashboard();
   } catch (error) {
+    setSimulatorState("Stopped", "Manual only", false);
     setOutput("Simulator start failed", error.message, true);
     return;
   }
 
   simulatorIntervalId = window.setInterval(async () => {
     try {
+      // The simulator always goes through the same API used by manual telemetry submission.
       await sendTelemetryPayload(createRandomTelemetryPayload(), "Simulator tick");
-      setOutput("Simulator", "Running. Random telemetry is being sent every 2 seconds.", false);
+      await refreshRealtimeDashboard();
     } catch (error) {
-      clearInterval(simulatorIntervalId);
+      window.clearInterval(simulatorIntervalId);
       simulatorIntervalId = null;
+      setSimulatorState("Stopped", "Manual only", false);
       setOutput("Simulator stopped due to error", error.message, true);
     }
   }, 2000);
@@ -155,15 +253,11 @@ document.getElementById("stopSimulatorButton").addEventListener("click", () => {
     return;
   }
 
-  clearInterval(simulatorIntervalId);
+  window.clearInterval(simulatorIntervalId);
   simulatorIntervalId = null;
+  setSimulatorState("Stopped", "Manual only", false);
   setOutput("Simulator", "Stopped. Automatic telemetry sending has ended.", false);
 });
 
-document.getElementById("sendButton").addEventListener("click", async () => {
-  try {
-    await sendTelemetryPayload(createManualPayload(), "Telemetry submission");
-  } catch (error) {
-    setOutput("Telemetry submission failed", error.message, true);
-  }
-});
+records.innerHTML = buildEmptyRow("Load telemetry to inspect historical records.", 6);
+setSimulatorState("Stopped", "Manual only", false);

@@ -30,7 +30,20 @@ public class TelemetryIngestionService : ITelemetryIngestionService
             RecordedAtUtc = request.RecordedAtUtc
         };
 
+        // Historical telemetry keeps every reading that arrives from the device.
         await _telemetryRepository.AddAsync(telemetryRecord, cancellationToken);
+
+        // Current device state keeps only the latest known values per device.
+        var currentDeviceStatus = new DeviceStatus
+        {
+            DeviceId = request.DeviceId,
+            TemperatureCelsius = request.TemperatureCelsius,
+            PressureBar = request.PressureBar,
+            HumidityPercentage = request.HumidityPercentage,
+            LastUpdatedUtc = request.RecordedAtUtc
+        };
+
+        await _telemetryRepository.UpsertDeviceStatusAsync(currentDeviceStatus, cancellationToken);
 
         _logger.LogInformation(
             "Telemetry received. DeviceId: {DeviceId}, Temperature: {TemperatureCelsius} C, Pressure: {PressureBar} bar, Humidity: {HumidityPercentage} %, RecordedAtUtc: {RecordedAtUtc}",

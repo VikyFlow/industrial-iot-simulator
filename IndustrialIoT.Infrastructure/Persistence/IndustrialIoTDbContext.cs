@@ -20,6 +20,7 @@ public class IndustrialIoTDbContext : DbContext
     // Represents the telemetry_records table as a typed EF Core entry point.
     // Through this DbSet we can query, insert, update, and delete TelemetryRecord rows.
     public DbSet<TelemetryRecord> TelemetryRecords => Set<TelemetryRecord>();
+    public DbSet<DeviceStatus> DeviceStatuses => Set<DeviceStatus>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {   // Configure how the TelemetryRecord entity is mapped to the database schema.
@@ -41,6 +42,20 @@ public class IndustrialIoTDbContext : DbContext
             // This improves query performance for common access patterns.
             entity.HasIndex(record => record.DeviceId);
             entity.HasIndex(record => record.RecordedAtUtc);
+        });
+
+        modelBuilder.Entity<DeviceStatus>(entity =>
+        {
+            entity.ToTable("device_status");
+            entity.HasKey(status => status.DeviceId);
+
+            entity.Property(status => status.DeviceId).HasColumnName("device_id");
+            entity.Property(status => status.TemperatureCelsius).HasColumnName("temperature_celsius");
+            entity.Property(status => status.PressureBar).HasColumnName("pressure_bar");
+            entity.Property(status => status.HumidityPercentage).HasColumnName("humidity_percentage");
+            entity.Property(status => status.LastUpdatedUtc).HasColumnName("last_updated_utc");
+
+            entity.HasIndex(status => status.DeviceId).IsUnique();
         });
     }
 }
